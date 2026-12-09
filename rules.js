@@ -43,40 +43,52 @@ export const RULES = {
     { a: 'keeper',  b: 'keeper',  v: -4, text: '주전 수문장 경쟁' },
   ],
 
-  // 선수 (가상의 인물)
+  // 3인 조합 (세 명이 모두 같은 팀에 있으면 팀에 한 번 적용. 한 선수가 두 자리를 겸할 수 없음)
+  trios: [
+    { need: ['speed', 'pass', 'star'],      v: +12, name: '역습 삼각편대',   text: '달리고, 찔러주고, 마무리' },
+    { need: ['defense', 'defense', 'keeper'], v: +12, name: '통곡의 벽',      text: '수비 둘 + 수문장' },
+    { need: ['power', 'speed', 'pass'],     v: +10, name: '완벽한 공격 전개', text: '힘·속도·패스가 모두 있음' },
+    { need: ['leader', 'hot', 'hot'],       v: +10, name: '투혼의 팀',       text: '리더가 다혈질 둘을 하나로 묶음' },
+    { need: ['star', 'star', 'star'],       v: -12, name: '슈퍼스타 과잉',   text: '공은 하나인데 에이스가 셋' },
+  ],
+
+  // 선수 (가상의 인물) — 드래프트마다 ⭐스타 4명 · 주전급 4명 · 실속형 4명
   players: [
-    { id: 'p01', name: '강태풍', ab: 90, traits: ['star', 'speed'] },
-    { id: 'p02', name: '윤하늘', ab: 87, traits: ['star', 'pass'] },
-    { id: 'p03', name: '박철벽', ab: 84, traits: ['defense', 'leader'] },
-    { id: 'p04', name: '최수호', ab: 82, traits: ['keeper'] },
-    { id: 'p05', name: '한바람', ab: 78, traits: ['speed'] },
-    { id: 'p06', name: '정다정', ab: 76, traits: ['pass', 'leader'] },
-    { id: 'p07', name: '오불꽃', ab: 80, traits: ['power', 'hot'] },
-    { id: 'p08', name: '서든든', ab: 72, traits: ['defense'] },
-    { id: 'p09', name: '임재치', ab: 68, traits: ['pass'] },
-    { id: 'p10', name: '남장갑', ab: 70, traits: ['keeper', 'hot'] },
-    { id: 'p11', name: '배번개', ab: 66, traits: ['speed', 'hot'] },
-    { id: 'p12', name: '조묵묵', ab: 62, traits: ['defense', 'power'] },
-    { id: 'p13', name: '류에이스', ab: 89, traits: ['star', 'power'] },
-    { id: 'p14', name: '문캡틴', ab: 79, traits: ['leader'] },
-    { id: 'p15', name: '신질주', ab: 77, traits: ['speed', 'pass'] },
-    { id: 'p16', name: '황벽돌', ab: 75, traits: ['defense', 'power'] },
-    { id: 'p17', name: '고거미', ab: 81, traits: ['keeper', 'leader'] },
-    { id: 'p18', name: '엄폭주', ab: 74, traits: ['hot', 'speed'] },
-    { id: 'p19', name: '차정밀', ab: 71, traits: ['pass'] },
-    { id: 'p20', name: '홍튼튼', ab: 65, traits: ['defense'] },
-    { id: 'p21', name: '송새싹', ab: 60, traits: ['speed'] },
-    { id: 'p22', name: '권성실', ab: 63, traits: ['pass', 'defense'] },
-    { id: 'p23', name: '마돌직', ab: 69, traits: ['power'] },
-    { id: 'p24', name: '진스타', ab: 85, traits: ['star', 'hot'] },
+    // 1차 드래프트
+    { id: 'p01', name: '한바람', ab: 76, traits: ['speed'] },
+    { id: 'p02', name: '임재치', ab: 68, traits: ['pass'] },
+    { id: 'p03', name: '윤하늘', ab: 87, traits: ['star', 'pass'] },
+    { id: 'p04', name: '박철벽', ab: 82, traits: ['defense', 'leader'] },
+    { id: 'p05', name: '배번개', ab: 64, traits: ['speed', 'hot'] },
+    { id: 'p06', name: '류에이스', ab: 88, traits: ['star', 'power'] },
+    { id: 'p07', name: '최수호', ab: 80, traits: ['keeper'] },
+    { id: 'p08', name: '서든든', ab: 70, traits: ['defense'] },
+    { id: 'p09', name: '진스타', ab: 85, traits: ['star', 'hot'] },
+    { id: 'p10', name: '오불꽃', ab: 78, traits: ['power', 'hot'] },
+    { id: 'p11', name: '남장갑', ab: 66, traits: ['keeper', 'hot'] },
+    { id: 'p12', name: '강태풍', ab: 90, traits: ['star', 'speed'] },
+    // 2차 드래프트
+    { id: 'p13', name: '신질주', ab: 77, traits: ['speed', 'pass'] },
+    { id: 'p14', name: '홍튼튼', ab: 65, traits: ['defense'] },
+    { id: 'p15', name: '하이킥', ab: 84, traits: ['star', 'power'] },
+    { id: 'p16', name: '고거미', ab: 81, traits: ['keeper', 'leader'] },
+    { id: 'p17', name: '차정밀', ab: 71, traits: ['pass'] },
+    { id: 'p18', name: '서광', ab: 86, traits: ['star', 'pass'] },
+    { id: 'p19', name: '황벽돌', ab: 75, traits: ['defense', 'power'] },
+    { id: 'p20', name: '엄폭주', ab: 69, traits: ['hot', 'speed'] },
+    { id: 'p21', name: '천재민', ab: 87, traits: ['star', 'leader'] },
+    { id: 'p22', name: '문캡틴', ab: 79, traits: ['leader'] },
+    { id: 'p23', name: '권성실', ab: 63, traits: ['pass', 'defense'] },
+    { id: 'p24', name: '나폭풍', ab: 89, traits: ['star', 'speed'] },
   ],
 
   // 시즌 일정: 드래프트(경매)와 리그 라운드를 원하는 순서로
+  // 경매 순서: 주전급 → 실속형 → ⭐스타 를 반복, 최고 스타는 마지막(돈을 아낀 팀의 기회)
   schedule: [
-    { type: 'draft', title: '1차 드래프트', players: ['p01', 'p05', 'p09', 'p03', 'p12', 'p07', 'p02', 'p11', 'p04', 'p08', 'p06', 'p10'] },
+    { type: 'draft', title: '1차 드래프트', players: ['p01', 'p02', 'p03', 'p04', 'p05', 'p06', 'p07', 'p08', 'p09', 'p10', 'p11', 'p12'] },
     { type: 'match', md: 1 },
     { type: 'match', md: 2 },
-    { type: 'draft', title: '2차 드래프트 (이적시장)', players: ['p13', 'p21', 'p17', 'p19', 'p24', 'p16', 'p14', 'p22', 'p18', 'p23', 'p15', 'p20'] },
+    { type: 'draft', title: '2차 드래프트 (이적시장)', players: ['p13', 'p14', 'p15', 'p16', 'p17', 'p18', 'p19', 'p20', 'p21', 'p22', 'p23', 'p24'] },
     { type: 'match', md: 3 },
     { type: 'match', md: 4 },
     { type: 'match', md: 5 },
@@ -113,13 +125,33 @@ function pairChem(p, q) {
   return out;
 }
 
-// 구단 전력 = 선수 능력치 합(빈자리는 유스) + 상성 + 리더 보너스
+// 서로 다른 선수 3명이 need의 각 자리를 채우는지 (채우면 그 선수들을 돌려줌)
+function findTrio(ps, need, used = []) {
+  if (used.length === need.length) return used;
+  for (const p of ps) {
+    if (used.includes(p) || !p.traits.includes(need[used.length])) continue;
+    const r = findTrio(ps, need, [...used, p]);
+    if (r) return r;
+  }
+  return null;
+}
+
+// 3인 조합 규칙 표 (진행자·태블릿 공용)
+export function trioTableHtml() {
+  return `<table class="chemtbl">${(RULES.trios || []).map((t) => `<tr><td>🔺 <b>${t.name}</b></td><td>${t.need.map((n) => RULES.traits[n].icon + RULES.traits[n].name).join(' + ')}</td><td class="${t.v > 0 ? 'pos' : 'neg'}">${t.v > 0 ? '+' : ''}${t.v}</td><td>${t.text}</td></tr>`).join('')}</table>`;
+}
+
+// 구단 전력 =선수 능력치 합(빈자리는 유스) + 상성 + 리더 보너스
 export function teamPower(ids) {
   const ps = ids.map((id) => P[id]).filter(Boolean).slice(0, RULES.rosterMax);
   const youth = RULES.rosterMax - ps.length;
   const base = ps.reduce((s, p) => s + p.ab, 0) + youth * RULES.youth.ab;
   const effects = [];
   for (let i = 0; i < ps.length; i++) for (let j = i + 1; j < ps.length; j++) effects.push(...pairChem(ps[i], ps[j]));
+  for (const t of RULES.trios || []) {
+    const who = findTrio(ps, t.need);
+    if (who) effects.push({ v: t.v, trio: true, text: `🔺${t.name} (${who.map((p) => p.name).join('·')}): ${t.text}` });
+  }
   for (const p of ps) if (p.traits.includes('leader')) effects.push({ v: RULES.leaderBonus * (RULES.rosterMax - 1), text: `${p.name}: 리더십 (팀원 ${RULES.rosterMax - 1}명 × +${RULES.leaderBonus})` });
   const chem = effects.reduce((s, e) => s + e.v, 0);
   return { base, chem, effects, youth, total: base + chem };

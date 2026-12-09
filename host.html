@@ -89,7 +89,7 @@
 
 <script type="module">
 import { initDB, MODE, clone } from './db.js';
-import { RULES, P, traitBadges, teamPower, simulate, fixtures, derive, arr, playerListHtml } from './rules.js';
+import { RULES, P, traitBadges, teamPower, simulate, fixtures, derive, arr, playerListHtml, trioTableHtml } from './rules.js';
 
 const $ = (id) => document.getElementById(id);
 const DB = await initDB();
@@ -212,7 +212,9 @@ function rulesHtml() {
   const tr = Object.values(RULES.traits).map((t) => `${t.icon} ${t.name}`).join(' · ');
   const ch = RULES.chem.map((c) => `<tr><td>${RULES.traits[c.a].icon}${RULES.traits[c.a].name} + ${RULES.traits[c.b].icon}${RULES.traits[c.b].name}</td><td class="${c.v > 0 ? 'pos' : 'neg'}">${c.v > 0 ? '+' : ''}${c.v}</td><td>${c.text}</td></tr>`).join('');
   return `<h2>📖 규칙</h2><p>자금 <b>${RULES.budget}</b>으로 시작 · 최대 <b>${RULES.rosterMax}명</b> (빈자리는 유스 ${RULES.youth.ab}) · 경기 수입 승 ${RULES.income.win} / 무 ${RULES.income.draw} / 패 ${RULES.income.loss}</p>
-    <p>특성: ${tr} · 🦁 리더는 팀원 1명당 +${RULES.leaderBonus}</p><table class="chemtbl" style="margin-top:8px">${ch}</table>`;
+    <p>특성: ${tr} · 🦁 리더는 팀원 1명당 +${RULES.leaderBonus}</p>
+    <h3 style="margin-top:10px">🔺 3인 조합 <span class="muted" style="font-size:13px;font-weight:400">(세 명이 모이면 팀에 한 번)</span></h3>${trioTableHtml()}
+    <h3 style="margin-top:10px">2인 상성 <span class="muted" style="font-size:13px;font-weight:400">(해당하는 두 선수마다)</span></h3><table class="chemtbl">${ch}</table>`;
 }
 
 function render() {

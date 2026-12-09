@@ -94,7 +94,7 @@
 
 <script type="module">
 import { initDB, MODE, clientId } from './db.js';
-import { RULES, P, traitBadges, teamPower, derive, arr, fixtures, playerListHtml } from './rules.js';
+import { RULES, P, traitBadges, teamPower, derive, arr, fixtures, playerListHtml, trioTableHtml } from './rules.js';
 
 const $ = (id) => document.getElementById(id);
 const DB = await initDB();
@@ -154,7 +154,7 @@ function startGame(n) {
   stopPresence = DB.presence(`${base()}/presence/t${n}/${clientId()}`);
   DB.onConnection((ok) => ($('conn').textContent = ok ? '🟢' : '🔴'));
   const tr = RULES.chem.map((c) => `<tr><td>${RULES.traits[c.a].icon}${RULES.traits[c.a].name} + ${RULES.traits[c.b].icon}${RULES.traits[c.b].name}</td><td class="${c.v > 0 ? 'pos' : 'neg'}">${c.v > 0 ? '+' : ''}${c.v}</td><td>${c.text}</td></tr>`).join('');
-  $('rulesBox').innerHTML = `<p>최대 ${RULES.rosterMax}명 · 빈자리는 유스(${RULES.youth.ab}) · 🦁 리더: 팀원 1명당 +${RULES.leaderBonus} · 경기 수입 승 ${RULES.income.win} / 무 ${RULES.income.draw} / 패 ${RULES.income.loss}</p><table class="chemtbl">${tr}</table>`;
+  $('rulesBox').innerHTML = `<p>최대 ${RULES.rosterMax}명 · 빈자리는 유스(${RULES.youth.ab}) · 🦁 리더: 팀원 1명당 +${RULES.leaderBonus} · 경기 수입 승 ${RULES.income.win} / 무 ${RULES.income.draw} / 패 ${RULES.income.loss}</p><h3>2인 상성</h3><table class="chemtbl">${tr}</table><h3 style="margin-top:10px">🔺 3인 조합 <span class="muted" style="font-size:13px;font-weight:400">(세 명이 모이면 팀에 한 번)</span></h3>${trioTableHtml()}`;
   unsubs.push(DB.on(base(), (v) => {
     if (!v || !v.config) return;
     S = { config: v.config, owners: v.owners || {}, sales: v.sales || {}, live: v.live || { phase: 'lobby' }, results: v.results || {} };

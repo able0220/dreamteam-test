@@ -63,4 +63,5 @@ table.lg tr.me td { background: #fff8e1; font-weight: 800; }
 .pl .tr { font-size: 13px; color: #3730a3; font-weight: 700; }
 .pl .st { font-size: 12px; margin-top: 2px; }
 
+.chemtbl td:first-child { white-space: nowrap; }
 .chemtbl td { font-size: 15px; padding: 6px 10px; text-align: left; }
