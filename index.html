@@ -1,0 +1,290 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>드림팀 구단주 · 구단 태블릿</title>
+  <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="draft.css">
+  <style>
+    body { padding: 12px; }
+    .container { padding: 18px; max-width: 980px; }
+    .me { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 10px; }
+    .metag { font-size: 22px; font-weight: 900; color: #fff; background: #102a43; padding: 6px 16px; border-radius: 999px; }
+    .money { font-size: 18px; font-weight: 800; }
+    .linkbtn { background: none; color: var(--muted); padding: 4px 6px; font-size: 14px; text-decoration: underline; }
+    .linkbtn:hover:not(:disabled) { background: none; }
+    .pick { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 12px; }
+    .pick button { padding: 18px 8px; border-radius: 18px; font-size: 20px; }
+    .pick button small { display: block; font-size: 14px; opacity: .85; }
+    .pcard .ab { font-size: 56px; } .pcard .nm { font-size: 28px; }
+    .impact { border-radius: 16px; padding: 12px; background: #f1f8e9; margin-top: 10px; font-weight: 700; }
+    .quick { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin: 10px 0; }
+    .quick button { padding: 14px 0; font-size: 18px; }
+    .amount { font-size: 30px; font-weight: 800; text-align: center; }
+    #bidBtn { width: 100%; font-size: 24px; padding: 18px; margin-top: 10px; }
+    .leader { font-weight: 800; margin-top: 4px; }
+  </style>
+</head>
+<body>
+<div class="container">
+  <div id="modeBanner" class="mode-banner" hidden>⚠ 테스트 모드</div>
+
+  <section id="sRoom" hidden>
+    <h1>⚽ 드림팀 구단주</h1>
+    <p class="sub">진행자 화면의 4자리 방 코드를 입력하세요.</p>
+    <input id="roomInput" class="amount" inputmode="numeric" maxlength="4" placeholder="방 코드">
+    <button class="big" id="roomBtn" style="width:100%;margin-top:12px">입장</button>
+  </section>
+
+  <section id="sPick" hidden><h2>우리 구단 번호를 고르세요</h2><div class="pick" id="pickBtns"></div></section>
+
+  <section id="sName" hidden>
+    <h2><span id="nameNo"></span>번 구단 · 구단명을 정하세요</h2>
+    <input id="nameInput" maxlength="14" placeholder="예: 에이블 FC" style="font-size:24px">
+    <button class="big" id="nameBtn" style="width:100%;margin-top:12px">확인</button>
+    <button class="linkbtn" id="nameBack">← 번호 다시 고르기</button>
+  </section>
+
+  <section id="sGame" hidden>
+    <div class="me">
+      <span class="metag" id="meTag"></span>
+      <span class="money">💰 <span id="myMoney">0</span> · 전력 <span id="myPower">0</span></span>
+      <span><span id="conn"></span> <button class="linkbtn" id="rulesBtn">📖 상성표</button> <button class="linkbtn" id="leaveBtn">구단 바꾸기</button></span>
+    </div>
+    <div class="panel" id="rulesBox" hidden style="margin-top:0"></div>
+    <div class="status" id="status"></div>
+
+    <div id="vDraft" hidden>
+      <div class="grid2">
+        <div>
+          <div id="pcard"></div>
+          <div class="impact" id="impact"></div>
+        </div>
+        <div>
+          <div class="cards" style="margin-top:0">
+            <div class="card hl"><strong>현재 최고가</strong><div class="v" id="highBid">0</div><div class="leader" id="leader"></div></div>
+            <div class="card"><strong>남은 시간</strong><div class="v timer" id="timer">-</div></div>
+          </div>
+          <div id="bidbox">
+            <div class="quick">
+              <button class="light" data-add="10">+10</button><button class="light" data-add="50">+50</button>
+              <button class="light" data-add="100">+100</button><button class="light" data-add="all">올인</button>
+            </div>
+            <input id="amount" class="amount" type="number" inputmode="numeric" placeholder="입찰 금액">
+            <button id="bidBtn">입찰하기</button>
+            <div class="hint center" id="hint" style="color:var(--red);font-weight:700;min-height:22px;margin-top:6px"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div id="vMatch" hidden>
+      <div class="matches" id="myMatch"></div>
+      <div class="panel"><h2>리그 순위</h2><div id="league" style="overflow-x:auto"></div></div>
+    </div>
+
+    <div id="vFinal" hidden><div class="panel"><h2>최종 순위</h2><div id="finalLeague" style="overflow-x:auto"></div></div></div>
+
+    <div class="panel"><h2>우리 선수단</h2><div class="clubs"><div class="club" id="myClub"></div></div></div>
+  </section>
+</div>
+<div class="toast" id="toast"></div>
+
+<script type="module">
+import { initDB, MODE, clientId } from './db.js';
+import { RULES, P, traitBadges, teamPower, derive, arr, fixtures } from './rules.js';
+
+const $ = (id) => document.getElementById(id);
+const DB = await initDB();
+if (MODE === 'local') $('modeBanner').hidden = false;
+
+let room = new URLSearchParams(location.search).get('room');
+let team = null, S = null, D = null, unsubs = [], stopPresence = null, busy = false;
+const base = () => `rooms/d${room}`;
+const K = () => 't' + team;
+function toast(m, k = '') { const t = $('toast'); t.textContent = m; t.className = 'toast show ' + k; clearTimeout(toast.h); toast.h = setTimeout(() => (t.className = 'toast'), 2400); }
+function show(id) { ['sRoom', 'sPick', 'sName', 'sGame'].forEach((x) => ($(x).hidden = x !== id)); }
+const cname = (k) => (S && S.owners[k] && S.owners[k].name) || `${k.slice(1)}번 구단`;
+
+// ───────── 입장 ─────────
+$('roomBtn').onclick = async () => {
+  const code = $('roomInput').value.trim();
+  if (!/^\d{4}$/.test(code)) return toast('4자리 숫자를 입력하세요', 'err');
+  if (!(await DB.get(`rooms/d${code}/config`))) return toast('없는 방 코드입니다', 'err');
+  room = code; history.replaceState(null, '', `?room=${code}`); enterRoom();
+};
+async function enterRoom() {
+  const cfg = await DB.get(`${base()}/config`);
+  if (!cfg) { toast('없는 방 코드입니다', 'err'); room = null; show('sRoom'); return; }
+  const saved = parseInt(localStorage.getItem(`draft-team-${room}`), 10);
+  if (saved >= 1 && saved <= cfg.teams) return startGame(saved);
+  const owners = (await DB.get(`${base()}/owners`)) || {};
+  $('pickBtns').innerHTML = Array.from({ length: cfg.teams }, (_, i) => {
+    const nm = owners['t' + (i + 1)] && owners['t' + (i + 1)].name;
+    return `<button class="${nm ? 'light' : ''}" data-t="${i + 1}">${i + 1}번<small>${nm || '구단명 미정'}</small></button>`;
+  }).join('');
+  $('pickBtns').querySelectorAll('button').forEach((b) => (b.onclick = () => {
+    const n = parseInt(b.dataset.t, 10), nm = owners['t' + n] && owners['t' + n].name;
+    if (nm) { if (!confirm(`"${nm}"으로 참가할까요?`)) return; localStorage.setItem(`draft-team-${room}`, n); return startGame(n); }
+    team = n; $('nameNo').textContent = n; $('nameInput').value = ''; show('sName');
+  }));
+  show('sPick');
+}
+$('nameBack').onclick = () => { team = null; enterRoom(); };
+$('nameInput').addEventListener('keydown', (e) => e.key === 'Enter' && $('nameBtn').click());
+$('nameBtn').onclick = async () => {
+  const nm = $('nameInput').value.trim();
+  if (!nm) return toast('구단명을 입력하세요', 'err');
+  await DB.set(`${base()}/owners/t${team}/name`, nm);
+  localStorage.setItem(`draft-team-${room}`, team); startGame(team);
+};
+$('leaveBtn').onclick = () => {
+  if (!confirm('구단을 바꿀까요? (진행자가 요청한 경우에만)')) return;
+  localStorage.removeItem(`draft-team-${room}`); unsubs.forEach((u) => u && u()); unsubs = []; if (stopPresence) stopPresence();
+  team = null; S = null; enterRoom();
+};
+$('rulesBtn').onclick = () => ($('rulesBox').hidden = !$('rulesBox').hidden);
+
+function startGame(n) {
+  team = n; show('sGame');
+  stopPresence = DB.presence(`${base()}/presence/t${n}/${clientId()}`);
+  DB.onConnection((ok) => ($('conn').textContent = ok ? '🟢' : '🔴'));
+  const tr = RULES.chem.map((c) => `<tr><td>${RULES.traits[c.a].icon}${RULES.traits[c.a].name} + ${RULES.traits[c.b].icon}${RULES.traits[c.b].name}</td><td class="${c.v > 0 ? 'pos' : 'neg'}">${c.v > 0 ? '+' : ''}${c.v}</td><td>${c.text}</td></tr>`).join('');
+  $('rulesBox').innerHTML = `<p>최대 ${RULES.rosterMax}명 · 빈자리는 유스(${RULES.youth.ab}) · 🦁 리더: 팀원 1명당 +${RULES.leaderBonus} · 경기 수입 승 ${RULES.income.win} / 무 ${RULES.income.draw} / 패 ${RULES.income.loss}</p><table class="chemtbl">${tr}</table>`;
+  unsubs.push(DB.on(base(), (v) => {
+    if (!v || !v.config) return;
+    S = { config: v.config, owners: v.owners || {}, sales: v.sales || {}, live: v.live || { phase: 'lobby' }, results: v.results || {} };
+    D = derive(S); render();
+  }));
+}
+
+// ───────── 입찰 ─────────
+const myMoney = () => D.money[K()];
+const full = () => D.roster[K()].length >= RULES.rosterMax;
+$('bidbox').querySelectorAll('[data-add]').forEach((b) => (b.onclick = () => {
+  $('amount').value = b.dataset.add === 'all' ? myMoney() : (S.live.highBid || 0) + parseInt(b.dataset.add, 10); validate();
+}));
+$('amount').addEventListener('input', validate);
+function validate() {
+  const v = parseInt($('amount').value, 10), h = $('hint');
+  if (full()) { h.textContent = `선수단이 가득 찼어요 (${RULES.rosterMax}명)`; return false; }
+  if (isNaN(v)) { h.textContent = ''; return false; }
+  if (v <= (S.live.highBid || 0)) { h.textContent = `${S.live.highBid}보다 높아야 해요`; return false; }
+  if (v > myMoney()) { h.textContent = `자금(${myMoney()})을 넘을 수 없어요`; return false; }
+  h.textContent = ''; return true;
+}
+$('bidBtn').onclick = async () => {
+  if (busy) return;
+  if (!validate()) return toast($('hint').textContent || '금액을 입력하세요', 'err');
+  const amount = parseInt($('amount').value, 10), step = S.live.step, item = S.live.item;
+  busy = true; $('bidBtn').disabled = true; let reason = '';
+  try {
+    const r = await DB.tx(`${base()}/live`, (cur) => {
+      if (cur === null) return null;
+      if (cur.status !== 'bidding') { reason = '지금은 입찰할 수 없어요'; return; }
+      if (cur.step !== step || cur.item !== item) { reason = '다음 선수로 넘어갔어요'; return; }
+      if (DB.now() > cur.deadline) { reason = '시간이 끝났어요'; return; }
+      if (amount <= (cur.highBid || 0)) { reason = `다른 구단이 먼저 ${cur.highBid}을 불렀어요`; return; }
+      cur.highBid = amount; cur.highTeam = K(); cur.deadline = DB.now() + RULES.timer * 1000; cur.bids = (cur.bids || 0) + 1;
+      return cur;
+    });
+    if (r.committed && r.value && r.value.highTeam === K()) { toast(`✅ ${amount} 입찰!`, 'ok'); $('amount').value = ''; }
+    else toast(reason || '입찰 실패', 'err');
+  } catch { toast('연결 문제로 실패했어요', 'err'); }
+  busy = false; render();
+};
+
+// ───────── 화면 ─────────
+function clubHtml(k) {
+  const pw = D.power[k];
+  const items = D.roster[k].map((pid) => `<li><span>${P[pid].name} <b>${P[pid].ab}</b> ${P[pid].traits.map((t) => RULES.traits[t].icon).join('')}</span><span class="muted">${S.sales[pid].price}</span></li>`).join('')
+    + Array.from({ length: pw.youth }, () => `<li class="y"><span>${RULES.youth.name} ${RULES.youth.ab}</span></li>`).join('');
+  const fx = pw.effects.map((e) => `<div class="${e.v >= 0 ? 'pos' : 'neg'}">${e.v > 0 ? '+' : ''}${e.v} ${e.text}</div>`).join('');
+  return `<div class="cn"><span>${cname(k)}</span><span class="pw">전력 ${pw.total} <span class="muted" style="font-size:13px">(능력 ${pw.base} ${pw.chem >= 0 ? '+' : ''}${pw.chem})</span></span></div><ul>${items}</ul><div class="fx">${fx || '<span class="muted">상성 효과 없음</span>'}</div>`;
+}
+function leagueHtml() {
+  return `<table class="lg"><tr><th>순위</th><th>구단</th><th>승</th><th>무</th><th>패</th><th>승점</th><th>전력</th></tr>` +
+    D.table.map((r, i) => `<tr class="${r.k === K() ? 'me' : ''}"><td>${i + 1}</td><td>${cname(r.k)}</td><td>${r.W}</td><td>${r.D}</td><td>${r.L}</td><td><b>${r.pts}</b></td><td>${D.power[r.k].total}</td></tr>`).join('') + '</table>';
+}
+
+function render() {
+  if (!S || !team) return;
+  const L = S.live, sch = RULES.schedule[L.step];
+  $('meTag').textContent = cname(K());
+  $('myMoney').textContent = myMoney(); $('myPower').textContent = D.power[K()].total;
+  $('myClub').innerHTML = clubHtml(K());
+  ['vDraft', 'vMatch', 'vFinal'].forEach((id) => ($(id).hidden = true));
+  const s = $('status');
+
+  if (L.phase === 'lobby') { s.className = 'status wait'; s.textContent = '진행자가 시즌을 시작하기를 기다리는 중… (📖 상성표를 미리 보세요)'; return; }
+
+  if (L.phase === 'draft') {
+    $('vDraft').hidden = false;
+    const pid = sch.players[L.item], p = P[pid], sale = S.sales[pid];
+    const soldTxt = L.status === 'sold' ? `<div class="sold">${sale && sale.team ? (sale.team === K() ? `🎉 우리 구단 영입! (${sale.price})` : `🔨 ${cname(sale.team)} · ${sale.price}`) : '유찰'}</div>` : '';
+    $('pcard').innerHTML = `<div class="pcard ${p.traits.includes('star') ? 'star' : ''}"><div class="ab">${p.ab}</div><div class="nm">${p.name}</div><div>${traitBadges(p)}</div>${soldTxt}</div>`;
+    // 영입 시 전력 변화
+    const now = D.power[K()], mine = D.roster[K()];
+    if (mine.includes(pid)) $('impact').innerHTML = '✅ 우리 선수';
+    else if (full()) $('impact').innerHTML = `선수단이 가득 찼어요 (${RULES.rosterMax}명)`;
+    else {
+      const after = teamPower([...mine, pid]);
+      const newFx = after.effects.filter((e) => e.text.includes(p.name));
+      $('impact').innerHTML = `우리 구단에 오면 전력 <b>${now.total} → ${after.total}</b> <span class="${after.total - now.total >= 0 ? 'pos' : 'neg'}">(${after.total - now.total >= 0 ? '+' : ''}${after.total - now.total})</span>` +
+        (newFx.length ? `<div style="font-size:14px;margin-top:4px">${newFx.map((e) => `<div class="${e.v >= 0 ? 'pos' : 'neg'}">${e.v > 0 ? '+' : ''}${e.v} ${e.text}</div>`).join('')}</div>` : '');
+    }
+    $('highBid').textContent = L.highBid || 0;
+    const ld = $('leader');
+    if (!L.highTeam) { ld.textContent = '입찰 없음'; ld.className = 'leader muted'; }
+    else if (L.highTeam === K()) { ld.textContent = '🏆 우리가 최고!'; ld.className = 'leader pos'; }
+    else { ld.textContent = '다른 구단 (익명)'; ld.className = 'leader muted'; }
+    tick(); return;
+  }
+
+  if (L.phase === 'match') {
+    $('vMatch').hidden = false;
+    const res = arr(S.results['md' + L.md]);
+    const games = fixtures(S.config.teams)[L.md - 1] || [];
+    let m = res.find((x) => x.a === K() || x.b === K());
+    if (!m) { const g = games.find(([a, b]) => 't' + a === K() || 't' + b === K()); if (g) m = { a: 't' + g[0], b: 't' + g[1], pa: D.power['t' + g[0]].total, pb: D.power['t' + g[1]].total }; }
+    if (m) {
+      const pA = m.p ?? 1 / (1 + Math.pow(10, -(m.pa - m.pb) / RULES.spread));
+      const meA = m.a === K(), myP = Math.round((meA ? pA : 1 - pA) * 100);
+      const outcome = m.shown ? (m.res === 'D' ? '🤝 무승부' : (m.res === 'A') === meA ? '🎉 승리!' : '😢 패배') : '';
+      $('myMatch').innerHTML = `<div class="match ${m.shown ? 'shown' : ''}"><div class="side"><div class="n">${cname(m.a)}</div><div class="p">전력 ${m.pa}</div></div>
+        <div class="mid">${m.shown ? `<div class="score">${m.ga} : ${m.gb}</div><div style="font-size:22px;font-weight:900">${outcome}</div>` : '<div class="score muted">vs</div>'}<div class="prob">우리 승률 ${myP}%</div></div>
+        <div class="side"><div class="n">${cname(m.b)}</div><div class="p">전력 ${m.pb}</div></div></div>`;
+    } else $('myMatch').innerHTML = '<div class="status wait">이번 라운드는 경기가 없어요 (휴식)</div>';
+    s.className = 'status bidding'; s.textContent = `⚽ 리그 ${L.md}라운드 — 진행자 화면에서 결과 발표`;
+    $('league').innerHTML = leagueHtml(); return;
+  }
+
+  if (L.phase === 'final') {
+    $('vFinal').hidden = false;
+    const rank = D.table.findIndex((r) => r.k === K()) + 1;
+    s.className = 'status done'; s.textContent = `🏁 시즌 종료 · ${D.keys.length}개 구단 중 ${rank}위${rank === 1 ? ' 🏆 우승!' : ''}`;
+    $('finalLeague').innerHTML = leagueHtml();
+  }
+}
+function tick() {
+  if (!S || !team || S.live.phase !== 'draft') return;
+  const L = S.live, s = $('status');
+  const open = L.status === 'bidding' && DB.now() < L.deadline;
+  const left = open ? Math.ceil((L.deadline - DB.now()) / 1000) : 0;
+  $('timer').textContent = L.status === 'ready' ? RULES.timer : left;
+  $('timer').classList.toggle('low', open && left <= 3);
+  if (L.status === 'ready') { s.className = 'status wait'; s.textContent = '선수 소개 중 · 곧 입찰이 시작됩니다'; }
+  else if (open) { s.className = 'status bidding'; s.textContent = '입찰 가능!'; }
+  else if (L.status === 'sold') { s.className = 'status done'; s.textContent = '낙찰 완료'; }
+  else { s.className = 'status closed'; s.textContent = '⏰ 마감'; }
+  const can = open && !busy && !full();
+  $('bidBtn').disabled = !can; $('amount').disabled = !open || full();
+  $('bidbox').querySelectorAll('[data-add]').forEach((b) => (b.disabled = !open || full()));
+}
+setInterval(tick, 250);
+
+if (room) enterRoom(); else show('sRoom');
+</script>
+</body>
+</html>

@@ -1,0 +1,312 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>드림팀 구단주 · 진행자</title>
+  <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="draft.css">
+  <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js"></script>
+  <style>
+    .lobby { display: grid; grid-template-columns: 240px 1fr; gap: 24px; align-items: center; }
+    .qr svg { width: 100%; height: auto; }
+    .code { font-size: 60px; font-weight: 900; letter-spacing: 8px; color: #e53935; }
+    .url { font-size: 17px; font-weight: 700; word-break: break-all; }
+    .controls { display: flex; gap: 10px; flex-wrap: wrap; justify-content: center; margin: 14px 0; }
+  </style>
+</head>
+<body>
+<div class="container">
+  <div id="modeBanner" class="mode-banner" hidden>⚠ 테스트 모드: Firebase 설정이 비어 있어 같은 브라우저 탭끼리만 연결됩니다.</div>
+
+  <section id="setup" hidden>
+    <h1>⚽ 드림팀 구단주 · 방 만들기</h1>
+    <p class="sub">구단주(팀)가 경매로 선수를 사고, 리그 경기 수입으로 다시 선수를 사며 시즌을 치릅니다.</p>
+    <div class="field" style="max-width:240px"><label>구단(팀) 수</label><input id="cfgTeams" type="number" min="2" max="10" value="6"></div>
+    <button class="big" id="createBtn">방 만들기</button>
+    <div class="panel" id="resumeBox" hidden><b>진행 중이던 방:</b> <span id="resumeCode"></span> <button class="light" id="resumeBtn" style="margin-left:8px">이어서 진행</button></div>
+  </section>
+
+  <section id="game" hidden>
+    <div class="hero">
+      <h1 id="title">⚽ 드림팀 구단주</h1>
+      <div class="row"><span class="stage" id="stage"></span><span class="muted">방 <b id="roomCode2"></b></span><button class="ghost" id="newRoomBtn">새 방</button></div>
+    </div>
+
+    <!-- 대기실 -->
+    <div id="vLobby" hidden>
+      <div class="lobby">
+        <div class="qr" id="qr"></div>
+        <div>
+          <div class="muted" style="font-size:19px;font-weight:700">태블릿으로 QR 접속 → 구단 번호 선택 → 구단명 입력</div>
+          <div class="url" id="joinUrl"></div>
+          <div class="code" id="roomCode"></div>
+        </div>
+      </div>
+      <div class="panel"><h2>구단</h2><div class="teams-online" id="lobbyClubs"></div></div>
+      <div class="panel" id="rulesBox"></div>
+    </div>
+
+    <!-- 드래프트 -->
+    <div id="vDraft" hidden>
+      <div class="queue" id="queue"></div>
+      <div class="grid2">
+        <div>
+          <div id="pcard"></div>
+        </div>
+        <div>
+          <div class="cards" style="margin-top:0">
+            <div class="card hl"><strong>최고 입찰가</strong><div class="v" id="highBid">0</div></div>
+            <div class="card"><strong>최고 입찰</strong><div class="v" id="highTeam" style="font-size:28px">-</div></div>
+            <div class="card"><strong>남은 시간</strong><div class="v timer" id="timer">-</div></div>
+          </div>
+          <div class="status" id="dStatus"></div>
+          <div class="controls" id="dControls"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 리그 -->
+    <div id="vMatch" hidden>
+      <div class="matches" id="matches"></div>
+      <div class="controls" id="mControls"></div>
+      <div class="panel"><h2>리그 순위</h2><div id="league"></div></div>
+    </div>
+
+    <!-- 최종 -->
+    <div id="vFinal" hidden>
+      <div class="status done" id="champ"></div>
+      <div class="panel"><h2>최종 순위</h2><div id="finalLeague"></div></div>
+      <div class="panel"><h2>🏅 시상</h2><div id="awards"></div></div>
+    </div>
+
+    <div class="panel"><div class="row" style="justify-content:space-between"><h2 style="margin:0">구단 현황</h2><span class="muted">전력 = 능력치 합 + 상성/리더 보너스 (빈자리는 유스 40)</span></div><div class="clubs" id="clubs" style="margin-top:10px"></div></div>
+  </section>
+</div>
+<div class="toast" id="toast"></div>
+
+<script type="module">
+import { initDB, MODE, clone } from './db.js';
+import { RULES, P, traitBadges, teamPower, simulate, fixtures, derive, arr } from './rules.js';
+
+const $ = (id) => document.getElementById(id);
+const DB = await initDB();
+if (MODE === 'local') $('modeBanner').hidden = false;
+
+let room = new URLSearchParams(location.search).get('room');
+let S = null, D = null, online = {}, unsubs = [];
+const base = () => `rooms/d${room}`;
+const studentUrl = () => new URL(`./?room=${room}`, location.href).href;
+const T = () => RULES.timer * 1000;
+function toast(m, k = '') { const t = $('toast'); t.textContent = m; t.className = 'toast show ' + k; clearTimeout(toast.h); toast.h = setTimeout(() => (t.className = 'toast'), 2400); }
+const cname = (k) => (S.owners[k] && S.owners[k].name) || `${k.slice(1)}번 구단`;
+
+// ───────── 방 ─────────
+function showSetup() {
+  $('setup').hidden = false; $('game').hidden = true;
+  const last = localStorage.getItem('draft-host-room');
+  if (last) { $('resumeBox').hidden = false; $('resumeCode').textContent = last; }
+}
+$('resumeBtn').onclick = () => go(localStorage.getItem('draft-host-room'));
+$('createBtn').onclick = async () => {
+  const teams = Math.min(10, Math.max(2, parseInt($('cfgTeams').value, 10) || 6));
+  $('createBtn').disabled = true;
+  let code;
+  for (let i = 0; i < 20; i++) { code = String(Math.floor(1000 + Math.random() * 9000)); if (!(await DB.get(`rooms/d${code}/config`))) break; }
+  await DB.set(`rooms/d${code}`, { config: { teams, createdAt: Date.now() }, live: { phase: 'lobby', step: -1 } });
+  $('createBtn').disabled = false; go(code);
+};
+$('newRoomBtn').onclick = () => {
+  if (S && S.live.phase !== 'final' && !confirm('새 방을 만들까요? (지금 방은 남아 있어 "이어서 진행" 가능)')) return;
+  localStorage.removeItem('draft-host-room'); history.replaceState(null, '', location.pathname);
+  unsubs.forEach((u) => u && u()); unsubs = []; room = null; S = null; showSetup(); $('resumeBox').hidden = true;
+};
+function go(code) {
+  room = code; localStorage.setItem('draft-host-room', code); history.replaceState(null, '', `?room=${code}`);
+  unsubs.forEach((u) => u && u()); unsubs = [];
+  unsubs.push(DB.on(base(), (v) => {
+    if (!v || !v.config) { toast('방을 찾을 수 없습니다', 'err'); localStorage.removeItem('draft-host-room'); showSetup(); return; }
+    S = { config: v.config, owners: v.owners || {}, sales: v.sales || {}, live: v.live || { phase: 'lobby' }, results: v.results || {}, history: arr(v.history) };
+    D = derive(S); render();
+  }));
+  unsubs.push(DB.on(`${base()}/presence`, (p) => { online = {}; for (const [k, v] of Object.entries(p || {})) online[k] = Object.keys(v || {}).length; render(); }));
+  $('setup').hidden = true; $('game').hidden = false;
+  $('roomCode').textContent = code; $('roomCode2').textContent = code; $('joinUrl').textContent = studentUrl();
+  try { const q = qrcode(0, 'M'); q.addData(studentUrl()); q.make(); $('qr').innerHTML = q.createSvgTag({ cellSize: 8, margin: 2, scalable: true }); } catch {}
+}
+
+// ───────── 진행 ─────────
+function goStep(i) {
+  const sch = RULES.schedule[i];
+  if (!sch) return DB.set(`${base()}/live`, { phase: 'final', step: i });
+  if (sch.type === 'draft') return DB.set(`${base()}/live`, { phase: 'draft', step: i, item: 0, status: 'ready', highBid: 0, highTeam: '', deadline: 0, bids: 0 });
+  return DB.set(`${base()}/live`, { phase: 'match', step: i, md: sch.md });
+}
+const curPid = () => RULES.schedule[S.live.step].players[S.live.item];
+
+async function startBidding() {
+  await DB.update({ [`${base()}/live/status`]: 'bidding', [`${base()}/live/deadline`]: DB.now() + T(), [`${base()}/live/highBid`]: 0, [`${base()}/live/highTeam`]: '', [`${base()}/live/bids`]: 0 });
+}
+async function closeSale() {
+  const L0 = S.live;
+  if (DB.now() < L0.deadline && !confirm('아직 시간이 남았습니다. 지금 낙찰할까요?')) return;
+  const r = await DB.tx(`${base()}/live`, (cur) => { if (cur === null) return null; if (cur.status !== 'bidding') return; cur.status = 'closing'; return cur; });
+  if (!r.committed || !r.value) return;
+  const L = r.value, pid = RULES.schedule[L.step].players[L.item];
+  const hist = clone(S.history); hist.push({ sales: clone(S.sales), live: { ...L, status: 'bidding' } });
+  await DB.update({
+    [`${base()}/sales/${pid}`]: L.highTeam ? { team: L.highTeam, price: L.highBid, at: Date.now() } : { unsold: true, at: Date.now() },
+    [`${base()}/history`]: hist,
+    [`${base()}/live/status`]: 'sold',
+  });
+}
+async function nextPlayer() {
+  const list = RULES.schedule[S.live.step].players;
+  if (S.live.item + 1 >= list.length) return goStep(S.live.step + 1);
+  await DB.update({ [`${base()}/live/item`]: S.live.item + 1, [`${base()}/live/status`]: 'ready', [`${base()}/live/highBid`]: 0, [`${base()}/live/highTeam`]: '', [`${base()}/live/bids`]: 0, [`${base()}/live/deadline`]: 0 });
+}
+async function undoSale() {
+  const hist = clone(S.history), snap = hist.pop();
+  if (!snap) return toast('되돌릴 낙찰이 없습니다', 'err');
+  if (!confirm(`${P[RULES.schedule[snap.live.step].players[snap.live.item]].name} 선수의 낙찰을 취소할까요?`)) return;
+  await DB.update({ [`${base()}/sales`]: snap.sales || null, [`${base()}/history`]: hist, [`${base()}/live`]: { ...snap.live, phase: 'draft', status: 'bidding', deadline: DB.now() } });
+}
+async function playMatchday() {
+  const md = S.live.md, games = fixtures(S.config.teams)[md - 1] || [];
+  const out = games.map(([a, b]) => {
+    const ka = 't' + a, kb = 't' + b, pa = D.power[ka].total, pb = D.power[kb].total;
+    return { a: ka, b: kb, pa, pb, ...simulate(pa, pb), shown: false };
+  });
+  await DB.set(`${base()}/results/md${md}`, out);
+}
+async function revealNext() {
+  const list = arr(S.results['md' + S.live.md]);
+  const i = list.findIndex((m) => !m.shown);
+  if (i >= 0) await DB.set(`${base()}/results/md${S.live.md}/${i}/shown`, true);
+}
+
+// ───────── 그리기 ─────────
+function btn(label, fn, cls = '') { const b = document.createElement('button'); b.textContent = label; b.className = cls; b.onclick = fn; return b; }
+function playerCard(pid, extra = '') {
+  const p = P[pid]; if (!p) return '';
+  const grade = p.ab >= 85 ? 'S' : p.ab >= 78 ? 'A' : p.ab >= 70 ? 'B' : 'C';
+  return `<div class="pcard ${p.traits.includes('star') ? 'star' : ''}"><div class="grade">${grade}급</div><div class="ab">${p.ab}</div><div class="nm">${p.name}</div><div>${traitBadges(p)}</div>${extra}</div>`;
+}
+function clubsHtml() {
+  return D.keys.map((k) => {
+    const pw = D.power[k];
+    const items = D.roster[k].map((pid) => `<li><span>${P[pid].name} <b>${P[pid].ab}</b> ${P[pid].traits.map((t) => RULES.traits[t].icon).join('')}</span><span class="muted">${S.sales[pid].price}</span></li>`).join('')
+      + Array.from({ length: pw.youth }, () => `<li class="y"><span>${RULES.youth.name} ${RULES.youth.ab}</span></li>`).join('');
+    const fx = pw.effects.map((e) => `<div class="${e.v >= 0 ? 'pos' : 'neg'}">${e.v > 0 ? '+' : ''}${e.v} ${e.text}</div>`).join('');
+    return `<div class="club"><div class="cn"><span>${cname(k)} ${online[k] ? '🟢' : ''}</span><span class="pw">전력 ${pw.total}</span></div>
+      <div class="muted" style="font-size:13px">자금 ${D.money[k]} · 사용 ${D.spent[k]} · 수입 ${D.income[k]}</div><ul>${items}</ul><div class="fx">${fx}</div></div>`;
+  }).join('');
+}
+function leagueHtml(meKey) {
+  return `<table class="lg"><tr><th>순위</th><th>구단</th><th>경기</th><th>승</th><th>무</th><th>패</th><th>득실</th><th>승점</th><th>전력</th><th>자금</th></tr>` +
+    D.table.map((r, i) => `<tr class="${r.k === meKey ? 'me' : ''}"><td>${i + 1}</td><td><b>${cname(r.k)}</b></td><td>${r.P}</td><td>${r.W}</td><td>${r.D}</td><td>${r.L}</td><td>${r.GF - r.GA > 0 ? '+' : ''}${r.GF - r.GA}</td><td><b>${r.pts}</b></td><td>${D.power[r.k].total}</td><td>${D.money[r.k]}</td></tr>`).join('') + '</table>';
+}
+function rulesHtml() {
+  const tr = Object.values(RULES.traits).map((t) => `${t.icon} ${t.name}`).join(' · ');
+  const ch = RULES.chem.map((c) => `<tr><td>${RULES.traits[c.a].icon}${RULES.traits[c.a].name} + ${RULES.traits[c.b].icon}${RULES.traits[c.b].name}</td><td class="${c.v > 0 ? 'pos' : 'neg'}">${c.v > 0 ? '+' : ''}${c.v}</td><td>${c.text}</td></tr>`).join('');
+  return `<h2>📖 규칙</h2><p>자금 <b>${RULES.budget}</b>으로 시작 · 최대 <b>${RULES.rosterMax}명</b> (빈자리는 유스 ${RULES.youth.ab}) · 경기 수입 승 ${RULES.income.win} / 무 ${RULES.income.draw} / 패 ${RULES.income.loss}</p>
+    <p>특성: ${tr} · 🦁 리더는 팀원 1명당 +${RULES.leaderBonus}</p><table class="chemtbl" style="margin-top:8px">${ch}</table>`;
+}
+
+function render() {
+  if (!S) return;
+  const L = S.live, sch = RULES.schedule[L.step];
+  ['vLobby', 'vDraft', 'vMatch', 'vFinal'].forEach((id) => ($(id).hidden = true));
+  $('clubs').innerHTML = clubsHtml();
+  $('stage').textContent = L.phase === 'lobby' ? '대기실' : L.phase === 'final' ? '시즌 종료' : sch.type === 'draft' ? sch.title : `리그 ${sch.md}라운드`;
+
+  if (L.phase === 'lobby') {
+    $('vLobby').hidden = false;
+    $('lobbyClubs').innerHTML = D.keys.map((k) => `<span class="tdot ${S.owners[k] && S.owners[k].name ? 'on' : ''}">${cname(k)}</span>`).join('');
+    $('rulesBox').innerHTML = rulesHtml();
+    const c = $('dControls'); c.innerHTML = '';
+    $('vLobby').querySelector('.controls')?.remove();
+    const box = document.createElement('div'); box.className = 'controls';
+    box.appendChild(btn('⚽ 시즌 시작', () => goStep(0), 'big'));
+    $('vLobby').appendChild(box);
+    return;
+  }
+
+  if (L.phase === 'draft') {
+    $('vDraft').hidden = false;
+    const list = sch.players;
+    $('queue').innerHTML = list.map((pid, i) => {
+      const s = S.sales[pid];
+      const cls = i === L.item ? 'cur' : s ? (s.team ? 'sold' : 'unsold') : '';
+      return `<span class="q ${cls}">${P[pid].name}${s && s.team ? ` ${s.price}` : ''}</span>`;
+    }).join('');
+    const pid = curPid(), sale = S.sales[pid];
+    const soldTxt = L.status === 'sold' ? `<div class="sold">${sale && sale.team ? `🔨 ${cname(sale.team)} · ${sale.price}에 낙찰` : '유찰'}</div>` : '';
+    $('pcard').innerHTML = playerCard(pid, soldTxt);
+    $('highBid').textContent = L.highBid || 0;
+    $('highTeam').textContent = L.status === 'sold' && sale && sale.team ? cname(sale.team) : L.highTeam ? '익명' : '-';
+    const c = $('dControls'); c.innerHTML = '';
+    if (L.status === 'ready') c.appendChild(btn('▶ 입찰 시작', startBidding, 'big'));
+    if (L.status === 'bidding') { c.appendChild(btn('🔨 낙찰 확정', closeSale, 'big')); c.appendChild(btn('⟳ 다시 경매', startBidding, 'light')); }
+    if (L.status === 'sold') c.appendChild(btn(L.item + 1 >= list.length ? '다음 단계 ▶' : '다음 선수 ▶', nextPlayer, 'big'));
+    if (S.history.length && L.status !== 'closing') c.appendChild(btn('↩ 낙찰 되돌리기', undoSale, 'ghost'));
+    tick();
+    return;
+  }
+
+  if (L.phase === 'match') {
+    $('vMatch').hidden = false;
+    const res = arr(S.results['md' + L.md]);
+    const games = fixtures(S.config.teams)[L.md - 1] || [];
+    $('matches').innerHTML = (res.length ? res : games.map(([a, b]) => ({ a: 't' + a, b: 't' + b, pa: D.power['t' + a].total, pb: D.power['t' + b].total }))).map((m) => {
+      const pA = m.p ?? 1 / (1 + Math.pow(10, -(m.pa - m.pb) / RULES.spread));
+      const shown = m.shown;
+      return `<div class="match ${shown ? 'shown' : ''}">
+        <div class="side ${shown && m.res === 'A' ? 'win' : ''}"><div class="n">${cname(m.a)}</div><div class="p">전력 ${m.pa}</div></div>
+        <div class="mid">${shown ? `<div class="score">${m.ga} : ${m.gb}</div>` : '<div class="score muted">vs</div>'}
+          <div class="bar"><i style="width:${Math.round(pA * 100)}%"></i><b style="width:${100 - Math.round(pA * 100)}%"></b></div>
+          <div class="prob">승률 ${Math.round(pA * 100)}% : ${100 - Math.round(pA * 100)}%${shown ? (m.res === 'D' ? ' · 무승부' : '') : ''}</div></div>
+        <div class="side ${shown && m.res === 'B' ? 'win' : ''}"><div class="n">${cname(m.b)}</div><div class="p">전력 ${m.pb}</div></div></div>`;
+    }).join('');
+    const c = $('mControls'); c.innerHTML = '';
+    if (!games.length) { $('matches').innerHTML = `<div class="status wait">구단 수가 적어 ${L.md}라운드 경기는 없습니다</div>`; c.appendChild(btn('다음 단계 ▶', () => goStep(L.step + 1), 'big')); }
+    else if (!res.length) c.appendChild(btn(`⚽ ${L.md}라운드 경기 시작`, playMatchday, 'big'));
+    else if (res.some((m) => !m.shown)) c.appendChild(btn('📣 다음 경기 결과', revealNext, 'big'));
+    else c.appendChild(btn(RULES.schedule[L.step + 1] ? (RULES.schedule[L.step + 1].type === 'draft' ? `💰 ${RULES.schedule[L.step + 1].title} ▶` : '다음 라운드 ▶') : '🏆 시즌 결과 ▶', () => goStep(L.step + 1), 'big'));
+    $('league').innerHTML = leagueHtml();
+    return;
+  }
+
+  if (L.phase === 'final') {
+    $('vFinal').hidden = false;
+    $('champ').textContent = `🏆 우승: ${cname(D.table[0].k)} (승점 ${D.table[0].pts})`;
+    $('finalLeague').innerHTML = leagueHtml();
+    const sold = Object.entries(S.sales).filter(([, s]) => s.team);
+    const value = sold.map(([pid, s]) => ({ pid, s, v: P[pid].ab / Math.max(1, s.price) })).sort((a, b) => b.v - a.v)[0];
+    const pricey = sold.sort((a, b) => b[1].price - a[1].price)[0];
+    const big = D.keys.slice().sort((a, b) => D.spent[b] - D.spent[a])[0];
+    const chemBest = D.keys.slice().sort((a, b) => D.power[b].chem - D.power[a].chem)[0];
+    $('awards').innerHTML = [
+      value && `💎 <b>가성비 영입</b>: ${P[value.pid].name} (능력 ${P[value.pid].ab}, ${value.s.price}) → ${cname(value.s.team)}`,
+      pricey && `💸 <b>최고 몸값</b>: ${P[pricey[0]].name} ${pricey[1].price} → ${cname(pricey[1].team)}`,
+      `🤝 <b>케미왕</b>: ${cname(chemBest)} (상성 ${D.power[chemBest].chem > 0 ? '+' : ''}${D.power[chemBest].chem})`,
+      `🏦 <b>최다 지출</b>: ${cname(big)} ${D.spent[big]} → 최종 ${D.table.findIndex((r) => r.k === big) + 1}위`,
+    ].filter(Boolean).map((x) => `<p style="font-size:18px;margin:6px 0">${x}</p>`).join('');
+  }
+}
+function tick() {
+  if (!S || S.live.phase !== 'draft') return;
+  const L = S.live, s = $('dStatus');
+  if (L.status === 'ready') { $('timer').textContent = RULES.timer; s.className = 'status wait'; s.textContent = '선수 소개 중 · "입찰 시작"을 누르세요'; return; }
+  if (L.status === 'sold' || L.status === 'closing') { $('timer').textContent = 0; s.className = 'status done'; s.textContent = '낙찰 완료'; return; }
+  const left = Math.max(0, Math.ceil((L.deadline - DB.now()) / 1000));
+  $('timer').textContent = left; $('timer').classList.toggle('low', left <= 3);
+  if (left > 0) { s.className = 'status bidding'; s.textContent = L.highBid ? `입찰 진행 중 · 최고 ${L.highBid} (${L.bids}회)` : '입찰을 받고 있습니다'; }
+  else { s.className = 'status closed'; s.textContent = L.highTeam ? `⏰ 마감! ${L.highBid}에 낙찰 예정 → "낙찰 확정"` : '⏰ 마감! 입찰 없음 → 유찰'; }
+}
+setInterval(tick, 250);
+
+if (room) go(room); else showSetup();
+</script>
+</body>
+</html>

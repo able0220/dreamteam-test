@@ -1,0 +1,169 @@
+// ════════════════════════════════════════════════════════════
+//  드림팀 구단주 · 규칙 파일
+//  숫자·선수·상성·일정은 모두 여기서 바꿉니다. (화면 코드는 건드릴 필요 없음)
+// ════════════════════════════════════════════════════════════
+
+export const RULES = {
+  title: '드림팀 구단주',
+  budget: 1000,          // 구단별 시작 자금
+  rosterMax: 5,          // 구단당 최대 선수 수 (부족하면 유스 선수로 자동 채움)
+  timer: 10,             // 입찰 타이머(초) — 입찰할 때마다 다시 시작
+  youth: { name: '유스 선수', ab: 40 },
+
+  // 경기 결과에 따른 수입(다음 드래프트 자금)과 승점
+  income: { win: 150, draw: 80, loss: 50 },
+  points: { win: 3, draw: 1, loss: 0 },
+
+  // 승률: 전력 차이가 spread 만큼 나면 약 91% : 9%
+  spread: 60,
+  drawRate: 0.12,        // 무승부 확률
+
+  // 특성
+  traits: {
+    leader:  { icon: '🦁', name: '리더' },
+    star:    { icon: '⭐', name: '스타' },
+    speed:   { icon: '⚡', name: '스피드' },
+    pass:    { icon: '🎯', name: '패스' },
+    power:   { icon: '💪', name: '파워' },
+    defense: { icon: '🛡️', name: '수비' },
+    keeper:  { icon: '🧤', name: '수문장' },
+    hot:     { icon: '🔥', name: '다혈질' },
+  },
+  leaderBonus: 2,        // 리더 1명당: 팀원 1명마다 +2
+
+  // 상성 (두 선수가 같은 팀에 있으면 적용, 선수 쌍마다 계산)
+  chem: [
+    { a: 'speed',   b: 'pass',    v: +6, text: '빠른 발 + 정확한 패스' },
+    { a: 'pass',    b: 'star',    v: +5, text: '에이스에게 찔러주는 패스' },
+    { a: 'defense', b: 'keeper',  v: +5, text: '철벽 수비 라인' },
+    { a: 'leader',  b: 'hot',     v: +4, text: '리더가 다혈질을 다독임' },
+    { a: 'power',   b: 'speed',   v: +3, text: '힘과 속도의 조화' },
+    { a: 'star',    b: 'star',    v: -8, text: '에이스 자리 다툼' },
+    { a: 'hot',     b: 'hot',     v: -6, text: '다혈질끼리 충돌' },
+    { a: 'keeper',  b: 'keeper',  v: -4, text: '주전 수문장 경쟁' },
+  ],
+
+  // 선수 (가상의 인물)
+  players: [
+    { id: 'p01', name: '강태풍', ab: 90, traits: ['star', 'speed'] },
+    { id: 'p02', name: '윤하늘', ab: 87, traits: ['star', 'pass'] },
+    { id: 'p03', name: '박철벽', ab: 84, traits: ['defense', 'leader'] },
+    { id: 'p04', name: '최수호', ab: 82, traits: ['keeper'] },
+    { id: 'p05', name: '한바람', ab: 78, traits: ['speed'] },
+    { id: 'p06', name: '정다정', ab: 76, traits: ['pass', 'leader'] },
+    { id: 'p07', name: '오불꽃', ab: 80, traits: ['power', 'hot'] },
+    { id: 'p08', name: '서든든', ab: 72, traits: ['defense'] },
+    { id: 'p09', name: '임재치', ab: 68, traits: ['pass'] },
+    { id: 'p10', name: '남장갑', ab: 70, traits: ['keeper', 'hot'] },
+    { id: 'p11', name: '배번개', ab: 66, traits: ['speed', 'hot'] },
+    { id: 'p12', name: '조묵묵', ab: 62, traits: ['defense', 'power'] },
+    { id: 'p13', name: '류에이스', ab: 89, traits: ['star', 'power'] },
+    { id: 'p14', name: '문캡틴', ab: 79, traits: ['leader'] },
+    { id: 'p15', name: '신질주', ab: 77, traits: ['speed', 'pass'] },
+    { id: 'p16', name: '황벽돌', ab: 75, traits: ['defense', 'power'] },
+    { id: 'p17', name: '고거미', ab: 81, traits: ['keeper', 'leader'] },
+    { id: 'p18', name: '엄폭주', ab: 74, traits: ['hot', 'speed'] },
+    { id: 'p19', name: '차정밀', ab: 71, traits: ['pass'] },
+    { id: 'p20', name: '홍튼튼', ab: 65, traits: ['defense'] },
+    { id: 'p21', name: '송새싹', ab: 60, traits: ['speed'] },
+    { id: 'p22', name: '권성실', ab: 63, traits: ['pass', 'defense'] },
+    { id: 'p23', name: '마돌직', ab: 69, traits: ['power'] },
+    { id: 'p24', name: '진스타', ab: 85, traits: ['star', 'hot'] },
+  ],
+
+  // 시즌 일정: 드래프트(경매)와 리그 라운드를 원하는 순서로
+  schedule: [
+    { type: 'draft', title: '1차 드래프트', players: ['p01', 'p05', 'p09', 'p03', 'p12', 'p07', 'p02', 'p11', 'p04', 'p08', 'p06', 'p10'] },
+    { type: 'match', md: 1 },
+    { type: 'match', md: 2 },
+    { type: 'draft', title: '2차 드래프트 (이적시장)', players: ['p13', 'p21', 'p17', 'p19', 'p24', 'p16', 'p14', 'p22', 'p18', 'p23', 'p15', 'p20'] },
+    { type: 'match', md: 3 },
+    { type: 'match', md: 4 },
+    { type: 'match', md: 5 },
+  ],
+};
+
+// ════════════════════════════════════════════════════════════
+//  계산 (규칙 숫자만 바꿀 거라면 아래는 수정 불필요)
+// ════════════════════════════════════════════════════════════
+export const P = Object.fromEntries(RULES.players.map((p) => [p.id, p]));
+export const traitBadges = (p) => (p.traits || []).map((t) => `<span class="trait" title="${RULES.traits[t].name}">${RULES.traits[t].icon} ${RULES.traits[t].name}</span>`).join('');
+
+function pairChem(p, q) {
+  const out = [];
+  for (const c of RULES.chem) {
+    const hit = (p.traits.includes(c.a) && q.traits.includes(c.b)) || (p.traits.includes(c.b) && q.traits.includes(c.a));
+    if (hit) out.push({ v: c.v, text: `${p.name}·${q.name}: ${c.text}` });
+  }
+  return out;
+}
+
+// 구단 전력 = 선수 능력치 합(빈자리는 유스) + 상성 + 리더 보너스
+export function teamPower(ids) {
+  const ps = ids.map((id) => P[id]).filter(Boolean).slice(0, RULES.rosterMax);
+  const youth = RULES.rosterMax - ps.length;
+  const base = ps.reduce((s, p) => s + p.ab, 0) + youth * RULES.youth.ab;
+  const effects = [];
+  for (let i = 0; i < ps.length; i++) for (let j = i + 1; j < ps.length; j++) effects.push(...pairChem(ps[i], ps[j]));
+  for (const p of ps) if (p.traits.includes('leader')) effects.push({ v: RULES.leaderBonus * (RULES.rosterMax - 1), text: `${p.name}: 리더십 (팀원 ${RULES.rosterMax - 1}명 × +${RULES.leaderBonus})` });
+  const chem = effects.reduce((s, e) => s + e.v, 0);
+  return { base, chem, effects, youth, total: base + chem };
+}
+
+export function winProb(pa, pb) { return 1 / (1 + Math.pow(10, -(pa - pb) / RULES.spread)); }
+
+// 경기 한 번 시뮬레이션
+export function simulate(pa, pb) {
+  const p = winProb(pa, pb);
+  const r = Math.random();
+  const rnd = (n) => Math.floor(Math.random() * n);
+  if (r < RULES.drawRate) { const g = rnd(3); return { res: 'D', ga: g, gb: g, p }; }
+  const aWin = (r - RULES.drawRate) / (1 - RULES.drawRate) < p;
+  const w = 1 + rnd(3), l = rnd(w);
+  return aWin ? { res: 'A', ga: w, gb: l, p } : { res: 'B', ga: l, gb: w, p };
+}
+
+// 방 상태 → 구단별 선수/자금/순위 계산
+const arr = (x) => (Array.isArray(x) ? x.filter((v) => v != null) : x && typeof x === 'object' ? Object.values(x) : []);
+export function derive(S) {
+  const n = S.config.teams, keys = Array.from({ length: n }, (_, i) => 't' + (i + 1));
+  const roster = {}, spent = {}, income = {}, st = {}, money = {}, power = {};
+  keys.forEach((k) => { roster[k] = []; spent[k] = 0; income[k] = 0; st[k] = { k, P: 0, W: 0, D: 0, L: 0, GF: 0, GA: 0, pts: 0 }; });
+  Object.entries(S.sales || {}).sort((a, b) => (a[1].at || 0) - (b[1].at || 0)).forEach(([pid, s]) => {
+    if (s.team && roster[s.team]) { roster[s.team].push(pid); spent[s.team] += s.price || 0; }
+  });
+  for (const md of Object.keys(S.results || {}).sort()) {
+    for (const m of arr(S.results[md])) {
+      if (!m.shown) continue;
+      const A = st[m.a], B = st[m.b];
+      if (!A || !B) continue;
+      A.P++; B.P++; A.GF += m.ga; A.GA += m.gb; B.GF += m.gb; B.GA += m.ga;
+      const ra = m.res === 'A' ? 'win' : m.res === 'D' ? 'draw' : 'loss';
+      const rb = m.res === 'B' ? 'win' : m.res === 'D' ? 'draw' : 'loss';
+      A[{ win: 'W', draw: 'D', loss: 'L' }[ra]]++; B[{ win: 'W', draw: 'D', loss: 'L' }[rb]]++;
+      A.pts += RULES.points[ra]; B.pts += RULES.points[rb];
+      income[m.a] += RULES.income[ra]; income[m.b] += RULES.income[rb];
+    }
+  }
+  keys.forEach((k) => { money[k] = RULES.budget - spent[k] + income[k]; power[k] = teamPower(roster[k]); });
+  const table = keys.map((k) => st[k]).sort((x, y) => y.pts - x.pts || (y.GF - y.GA) - (x.GF - x.GA) || y.GF - x.GF);
+  return { keys, roster, spent, income, money, power, st, table };
+}
+export { arr };
+
+// 라운드로빈 대진 (원형 방식)
+export function fixtures(n) {
+  const t = Array.from({ length: n }, (_, i) => i + 1);
+  if (n % 2) t.push(0);
+  const m = t.length, rounds = [];
+  for (let r = 0; r < m - 1; r++) {
+    const games = [];
+    for (let i = 0; i < m / 2; i++) {
+      const a = t[i], b = t[m - 1 - i];
+      if (a && b) games.push(r % 2 ? [b, a] : [a, b]);
+    }
+    rounds.push(games);
+    t.splice(1, 0, t.pop());
+  }
+  return rounds; // rounds[md-1] = [[1,6],[2,5],...]
+}
