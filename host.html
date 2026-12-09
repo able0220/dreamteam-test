@@ -45,6 +45,7 @@
       </div>
       <div class="panel"><h2>구단</h2><div class="teams-online" id="lobbyClubs"></div></div>
       <div class="panel" id="rulesBox"></div>
+      <div class="panel"><h2>👥 이번 시즌 선수 명단</h2><p class="muted">드래프트마다 아래 순서대로 경매합니다. 어떤 선수를 노릴지, 상성을 어떻게 맞출지 미리 전략을 세워 보세요.</p><div id="lobbyPlayers"></div></div>
     </div>
 
     <!-- 드래프트 -->
@@ -71,6 +72,7 @@
       <div class="matches" id="matches"></div>
       <div class="controls" id="mControls"></div>
       <div class="panel"><h2>리그 순위</h2><div id="league"></div></div>
+      <details class="panel"><summary style="font-weight:800;cursor:pointer">👥 선수 명단 (다음 드래프트 미리 보기)</summary><div id="matchPlayers"></div></details>
     </div>
 
     <!-- 최종 -->
@@ -87,7 +89,7 @@
 
 <script type="module">
 import { initDB, MODE, clone } from './db.js';
-import { RULES, P, traitBadges, teamPower, simulate, fixtures, derive, arr } from './rules.js';
+import { RULES, P, traitBadges, teamPower, simulate, fixtures, derive, arr, playerListHtml } from './rules.js';
 
 const $ = (id) => document.getElementById(id);
 const DB = await initDB();
@@ -224,6 +226,7 @@ function render() {
     $('vLobby').hidden = false;
     $('lobbyClubs').innerHTML = D.keys.map((k) => `<span class="tdot ${S.owners[k] && S.owners[k].name ? 'on' : ''}">${cname(k)}</span>`).join('');
     $('rulesBox').innerHTML = rulesHtml();
+    $('lobbyPlayers').innerHTML = playerListHtml(S.sales, cname);
     const c = $('dControls'); c.innerHTML = '';
     $('vLobby').querySelector('.controls')?.remove();
     const box = document.createElement('div'); box.className = 'controls';
@@ -274,6 +277,7 @@ function render() {
     else if (res.some((m) => !m.shown)) c.appendChild(btn('📣 다음 경기 결과', revealNext, 'big'));
     else c.appendChild(btn(RULES.schedule[L.step + 1] ? (RULES.schedule[L.step + 1].type === 'draft' ? `💰 ${RULES.schedule[L.step + 1].title} ▶` : '다음 라운드 ▶') : '🏆 시즌 결과 ▶', () => goStep(L.step + 1), 'big'));
     $('league').innerHTML = leagueHtml();
+    $('matchPlayers').innerHTML = playerListHtml(S.sales, cname);
     return;
   }
 

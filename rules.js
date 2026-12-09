@@ -89,6 +89,21 @@ export const RULES = {
 export const P = Object.fromEntries(RULES.players.map((p) => [p.id, p]));
 export const traitBadges = (p) => (p.traits || []).map((t) => `<span class="trait" title="${RULES.traits[t].name}">${RULES.traits[t].icon} ${RULES.traits[t].name}</span>`).join('');
 
+// 선수 명단 (드래프트별, 경매 순서대로). sales: 낙찰 기록, nameOf: 구단 키 → 이름, meKey: 내 구단 키(태블릿)
+export function playerListHtml(sales = {}, nameOf = (k) => k, meKey = null) {
+  return RULES.schedule.filter((s) => s.type === 'draft').map((d) => {
+    const cards = d.players.map((pid, i) => {
+      const p = P[pid], s = sales[pid];
+      const st = !s ? '<span class="muted">경매 전</span>'
+        : s.team ? `<span class="${s.team === meKey ? 'pos' : ''}">${s.team === meKey ? '✅ 우리 구단' : nameOf(s.team)} · ${s.price}</span>`
+        : '<span class="neg">유찰</span>';
+      const tr = p.traits.map((t) => `${RULES.traits[t].icon}${RULES.traits[t].name}`).join(' ');
+      return `<div class="pl ${s ? 'done' : ''} ${p.traits.includes('star') ? 'star' : ''}"><span class="no">${i + 1}</span><b class="ab">${p.ab}</b><div class="info"><div class="nm">${p.name}</div><div class="tr">${tr}</div><div class="st">${st}</div></div></div>`;
+    }).join('');
+    return `<h3 style="margin:10px 0 6px">${d.title} <span class="muted" style="font-size:14px;font-weight:400">· 경매 순서대로 ${d.players.length}명</span></h3><div class="plist">${cards}</div>`;
+  }).join('');
+}
+
 function pairChem(p, q) {
   const out = [];
   for (const c of RULES.chem) {

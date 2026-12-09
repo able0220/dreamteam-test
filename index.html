@@ -50,9 +50,10 @@
     <div class="me">
       <span class="metag" id="meTag"></span>
       <span class="money">💰 <span id="myMoney">0</span> · 전력 <span id="myPower">0</span></span>
-      <span><span id="conn"></span> <button class="linkbtn" id="rulesBtn">📖 상성표</button> <button class="linkbtn" id="leaveBtn">구단 바꾸기</button></span>
+      <span><span id="conn"></span> <button class="linkbtn" id="listBtn">👥 선수 명단</button> <button class="linkbtn" id="rulesBtn">📖 상성표</button> <button class="linkbtn" id="leaveBtn">구단 바꾸기</button></span>
     </div>
     <div class="panel" id="rulesBox" hidden style="margin-top:0"></div>
+    <div class="panel" id="listBox" hidden style="margin-top:0"><h2>👥 선수 명단</h2><p class="muted" style="font-size:14px">경매 순서대로 나옵니다. 노릴 선수와 상성 조합을 미리 정해 두세요.</p><div id="playerList"></div></div>
     <div class="status" id="status"></div>
 
     <div id="vDraft" hidden>
@@ -93,7 +94,7 @@
 
 <script type="module">
 import { initDB, MODE, clientId } from './db.js';
-import { RULES, P, traitBadges, teamPower, derive, arr, fixtures } from './rules.js';
+import { RULES, P, traitBadges, teamPower, derive, arr, fixtures, playerListHtml } from './rules.js';
 
 const $ = (id) => document.getElementById(id);
 const DB = await initDB();
@@ -145,6 +146,8 @@ $('leaveBtn').onclick = () => {
   team = null; S = null; enterRoom();
 };
 $('rulesBtn').onclick = () => ($('rulesBox').hidden = !$('rulesBox').hidden);
+let listOpen = null; // null = 자동(대기실에서는 펼침)
+$('listBtn').onclick = () => { listOpen = $('listBox').hidden; render(); };
 
 function startGame(n) {
   team = n; show('sGame');
@@ -214,6 +217,8 @@ function render() {
   $('meTag').textContent = cname(K());
   $('myMoney').textContent = myMoney(); $('myPower').textContent = D.power[K()].total;
   $('myClub').innerHTML = clubHtml(K());
+  $('listBox').hidden = !(listOpen ?? L.phase === 'lobby');
+  if (!$('listBox').hidden) $('playerList').innerHTML = playerListHtml(S.sales, cname, K());
   ['vDraft', 'vMatch', 'vFinal'].forEach((id) => ($(id).hidden = true));
   const s = $('status');
 
