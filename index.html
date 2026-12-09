@@ -172,6 +172,7 @@ $('amount').addEventListener('input', validate);
 function validate() {
   const v = parseInt($('amount').value, 10), h = $('hint');
   if (full()) { h.textContent = `선수단이 가득 찼어요 (${RULES.rosterMax}명)`; return false; }
+  if (S.live.highTeam === K()) { h.textContent = '우리 구단이 최고가예요. 다른 구단이 올리면 다시 입찰할 수 있어요'; return false; }
   if (isNaN(v)) { h.textContent = ''; return false; }
   if (v <= (S.live.highBid || 0)) { h.textContent = `${S.live.highBid}보다 높아야 해요`; return false; }
   if (v > myMoney()) { h.textContent = `자금(${myMoney()})을 넘을 수 없어요`; return false; }
@@ -188,6 +189,7 @@ $('bidBtn').onclick = async () => {
       if (cur.status !== 'bidding') { reason = '지금은 입찰할 수 없어요'; return; }
       if (cur.step !== step || cur.item !== item) { reason = '다음 선수로 넘어갔어요'; return; }
       if (DB.now() > cur.deadline) { reason = '시간이 끝났어요'; return; }
+      if (cur.highTeam === K()) { reason = '우리 구단이 이미 최고가예요 (팀원이 먼저 입찰)'; return; }
       if (amount <= (cur.highBid || 0)) { reason = `다른 구단이 먼저 ${cur.highBid}을 불렀어요`; return; }
       cur.highBid = amount; cur.highTeam = K(); cur.deadline = DB.now() + RULES.timer * 1000; cur.bids = (cur.bids || 0) + 1;
       return cur;
@@ -280,12 +282,15 @@ function tick() {
   $('timer').textContent = L.status === 'ready' ? RULES.timer : left;
   $('timer').classList.toggle('low', open && left <= 3);
   if (L.status === 'ready') { s.className = 'status wait'; s.textContent = '선수 소개 중 · 곧 입찰이 시작됩니다'; }
+  else if (open && L.highTeam === K()) { s.className = 'status done'; s.textContent = '🏆 우리 구단이 최고가! 다른 구단이 올리면 다시 입찰할 수 있어요'; }
   else if (open) { s.className = 'status bidding'; s.textContent = '입찰 가능!'; }
   else if (L.status === 'sold') { s.className = 'status done'; s.textContent = '낙찰 완료'; }
   else { s.className = 'status closed'; s.textContent = '⏰ 마감'; }
-  const can = open && !busy && !full();
-  $('bidBtn').disabled = !can; $('amount').disabled = !open || full();
-  $('bidbox').querySelectorAll('[data-add]').forEach((b) => (b.disabled = !open || full()));
+  const leading = L.highTeam === K();
+  const can = open && !busy && !full() && !leading;
+  $('bidBtn').disabled = !can; $('amount').disabled = !can;
+  $('bidBtn').textContent = leading && open ? '🏆 우리가 최고가 · 대기' : '입찰하기';
+  $('bidbox').querySelectorAll('[data-add]').forEach((b) => (b.disabled = !can));
 }
 setInterval(tick, 250);
 
