@@ -94,7 +94,7 @@
 
 <script type="module">
 import { initDB, MODE, clientId } from './db.js';
-import { RULES, P, traitBadges, teamPower, derive, arr, fixtures, playerListHtml, setTeams, trioTableHtml } from './rules.js';
+import { RULES, P, traitBadges, teamPower, derive, arr, fixtures, playerListHtml, setTeams, timerFor, trioTableHtml } from './rules.js';
 
 const $ = (id) => document.getElementById(id);
 const DB = await initDB();
@@ -192,7 +192,7 @@ $('bidBtn').onclick = async () => {
       if (DB.now() > cur.deadline) { reason = '시간이 끝났어요'; return; }
       if (cur.highTeam === K()) { reason = '우리 구단이 이미 최고가예요 (팀원이 먼저 입찰)'; return; }
       if (amount <= (cur.highBid || 0)) { reason = `다른 구단이 먼저 ${cur.highBid}을 불렀어요`; return; }
-      cur.highBid = amount; cur.highTeam = K(); cur.deadline = DB.now() + RULES.timer * 1000; cur.bids = (cur.bids || 0) + 1;
+      cur.highBid = amount; cur.highTeam = K(); cur.bids = (cur.bids || 0) + 1; cur.deadline = DB.now() + timerFor(cur.bids) * 1000;
       return cur;
     });
     if (r.committed && r.value && r.value.highTeam === K()) { toast(`✅ ${amount} 입찰!`, 'ok'); $('amount').value = ''; }

@@ -89,7 +89,7 @@
 
 <script type="module">
 import { initDB, MODE, clone } from './db.js';
-import { RULES, P, traitBadges, teamPower, simulate, fixtures, derive, arr, playerListHtml, setTeams, trioTableHtml } from './rules.js';
+import { RULES, P, traitBadges, teamPower, simulate, fixtures, derive, arr, playerListHtml, setTeams, timerFor, trioTableHtml } from './rules.js';
 
 const $ = (id) => document.getElementById(id);
 const DB = await initDB();
@@ -308,7 +308,7 @@ function tick() {
   if (L.status === 'sold' || L.status === 'closing') { $('timer').textContent = 0; s.className = 'status done'; s.textContent = '낙찰 완료'; return; }
   const left = Math.max(0, Math.ceil((L.deadline - DB.now()) / 1000));
   $('timer').textContent = left; $('timer').classList.toggle('low', left <= 3);
-  if (left > 0) { s.className = 'status bidding'; s.textContent = L.highBid ? `입찰 진행 중 · 최고 ${L.highBid} (${L.bids}회)` : '입찰을 받고 있습니다'; }
+  if (left > 0) { s.className = 'status bidding'; s.textContent = L.highBid ? `입찰 진행 중 · 최고 ${L.highBid} (${L.bids}회)${timerFor(L.bids) < RULES.timer ? ' · ⚡ 빠른 입찰 ' + RULES.fastTimer + '초' : ''}` : '입찰을 받고 있습니다'; }
   else { s.className = 'status closed'; s.textContent = L.highTeam ? `⏰ 마감! ${L.highBid}에 낙찰 예정 → "낙찰 확정"` : '⏰ 마감! 입찰 없음 → 유찰'; }
 }
 setInterval(tick, 250);

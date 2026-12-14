@@ -8,6 +8,8 @@ export const RULES = {
   budget: 1000,          // 구단별 시작 자금
   rosterMax: 5,          // 구단당 최대 선수 수 (부족하면 유스 선수로 자동 채움)
   timer: 10,             // 입찰 타이머(초) — 입찰할 때마다 다시 시작
+  fastAfter: 10,         // 한 선수에 입찰이 이 횟수 이상 쌓이면
+  fastTimer: 5,          //   타이머를 이 초로 줄임
   youth: { name: '유스 선수', ab: 40 },
 
   // 경기 결과에 따른 수입(다음 드래프트 자금)과 승점
@@ -93,6 +95,8 @@ export const RULES = {
 };
 
 // 한 바퀴 라운드 수: 짝수 팀 n-1, 홀수 팀 n (매 라운드 한 팀 휴식)
+// 지금까지 입찰 횟수에 따른 타이머(초)
+export const timerFor = (bids) => ((bids || 0) >= RULES.fastAfter ? RULES.fastTimer : RULES.timer);
 export const cycleLen = (n) => (n < 2 ? 0 : n % 2 ? n : n - 1);
 // 구단 수에 맞춰 일정 만들기: 드래프트 → 한 바퀴 → 드래프트 → 한 바퀴
 export function setTeams(n) {
