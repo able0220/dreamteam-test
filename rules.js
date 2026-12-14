@@ -84,16 +84,24 @@ export const RULES = {
 
   // 시즌 일정: 드래프트(경매)와 리그 라운드를 원하는 순서로
   // 경매 순서: 주전급 → 실속형 → ⭐스타 를 반복, 최고 스타는 마지막(돈을 아낀 팀의 기회)
-  schedule: [
+  // 드래프트마다 그 뒤에 리그 한 바퀴(모든 팀끼리 1번씩)를 붙임 → setTeams(구단 수)로 일정 완성
+  drafts: [
     { type: 'draft', title: '1차 드래프트', players: ['p01', 'p02', 'p03', 'p04', 'p05', 'p06', 'p07', 'p08', 'p09', 'p10', 'p11', 'p12'] },
-    { type: 'match', md: 1 },
-    { type: 'match', md: 2 },
     { type: 'draft', title: '2차 드래프트 (이적시장)', players: ['p13', 'p14', 'p15', 'p16', 'p17', 'p18', 'p19', 'p20', 'p21', 'p22', 'p23', 'p24'] },
-    { type: 'match', md: 3 },
-    { type: 'match', md: 4 },
-    { type: 'match', md: 5 },
   ],
+  schedule: [],
 };
+
+// 한 바퀴 라운드 수: 짝수 팀 n-1, 홀수 팀 n (매 라운드 한 팀 휴식)
+export const cycleLen = (n) => (n < 2 ? 0 : n % 2 ? n : n - 1);
+// 구단 수에 맞춰 일정 만들기: 드래프트 → 한 바퀴 → 드래프트 → 한 바퀴
+export function setTeams(n) {
+  const k = cycleLen(n);
+  let md = 0;
+  RULES.schedule = RULES.drafts.flatMap((d) => [d, ...Array.from({ length: k }, () => ({ type: 'match', md: ++md }))]);
+  return RULES.schedule;
+}
+setTeams(6);
 
 // ════════════════════════════════════════════════════════════
 //  계산 (규칙 숫자만 바꿀 거라면 아래는 수정 불필요)
@@ -212,5 +220,8 @@ export function fixtures(n) {
     rounds.push(games);
     t.splice(1, 0, t.pop());
   }
+  // 두 번째 바퀴는 홈·원정을 바꿔서
+  const one = rounds.length;
+  for (let r = one; r < one * RULES.drafts.length; r++) rounds.push(rounds[r % one].map(([a, b]) => (Math.floor(r / one) % 2 ? [b, a] : [a, b])));
   return rounds; // rounds[md-1] = [[1,6],[2,5],...]
 }

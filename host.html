@@ -89,7 +89,7 @@
 
 <script type="module">
 import { initDB, MODE, clone } from './db.js';
-import { RULES, P, traitBadges, teamPower, simulate, fixtures, derive, arr, playerListHtml, trioTableHtml } from './rules.js';
+import { RULES, P, traitBadges, teamPower, simulate, fixtures, derive, arr, playerListHtml, setTeams, trioTableHtml } from './rules.js';
 
 const $ = (id) => document.getElementById(id);
 const DB = await initDB();
@@ -128,6 +128,7 @@ function go(code) {
   unsubs.forEach((u) => u && u()); unsubs = [];
   unsubs.push(DB.on(base(), (v) => {
     if (!v || !v.config) { toast('방을 찾을 수 없습니다', 'err'); localStorage.removeItem('draft-host-room'); showSetup(); return; }
+    setTeams((v.config && v.config.teams) || 6);
     S = { config: v.config, owners: v.owners || {}, sales: v.sales || {}, live: v.live || { phase: 'lobby' }, results: v.results || {}, history: arr(v.history) };
     D = derive(S); render();
   }));
